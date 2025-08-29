@@ -93,7 +93,7 @@ class MicrovixAPI {
     }
     
     const strValue = String(value).trim();
-    if (strValue === '' || strValue === 'null' || strValue === 'undefined') {
+    if (strValue === '' || strValue === 'null' || strValue === 'undefined' || strValue.toLowerCase() === 'nan') {
       return defaultValue;
     }
     
@@ -117,7 +117,7 @@ class MicrovixAPI {
           if (r.D && r.D.length >= 26) {
             const item = {
               filial_id: '19351', // Filial padrão
-              produto_id: this.validateNumericValue(r.D[5], '0'), // cod_interno
+              produto_id: this.validateNumericValue(r.D[2], '0'), // Usar cod_produto como produto_id
               portal: this.validateNumericValue(r.D[0], '0'),
               cod_produto: r.D[2] || '',
               cod_barra: r.D[4] || '',

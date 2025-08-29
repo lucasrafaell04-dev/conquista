@@ -17,6 +17,11 @@ class Database {
       return defaultValue;
     }
     
+    // Tratar string "NaN" literalmente
+    if (typeof value === 'string' && value.toLowerCase() === 'nan') {
+      return defaultValue;
+    }
+    
     const parsed = Number(value);
     return isNaN(parsed) ? defaultValue : parsed;
   }
@@ -24,6 +29,11 @@ class Database {
   // Função utilitária para converter valores inteiros de forma segura
   safeParseInt(value, defaultValue = 0) {
     if (value === null || value === undefined || value === '') {
+      return defaultValue;
+    }
+    
+    // Tratar string "NaN" literalmente
+    if (typeof value === 'string' && value.toLowerCase() === 'nan') {
       return defaultValue;
     }
     
@@ -142,23 +152,37 @@ class Database {
       // Log para debug se algum valor for NaN (apenas campos numéricos)
       const nanFields = [];
       const numericFieldIndexes = [0, 1, 2, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18]; // Índices dos campos numéricos
+      const fieldNames = [
+        'filial_id', 'produto_id', 'portal', 'cod_produto', 'cod_barra',
+        'quantidade', 'preco_custo', 'preco_venda', 'custo_medio', 'id_config_tributaria',
+        'desc_config_tributaria', 'despesas1', 'qtde_minima', 'qtde_maxima', 'ipi',
+        'timestamp_estoque', 'custototal', 'empresa', 'id_produtos_status_compra'
+      ];
+      
       values.forEach((value, index) => {
         if (numericFieldIndexes.includes(index) && isNaN(value)) {
-          const fieldNames = [
-            'filial_id', 'produto_id', 'portal', 'cod_produto', 'cod_barra',
-            'quantidade', 'preco_custo', 'preco_venda', 'custo_medio', 'id_config_tributaria',
-            'desc_config_tributaria', 'despesas1', 'qtde_minima', 'qtde_maxima', 'ipi',
-            'timestamp_estoque', 'custototal', 'empresa', 'id_produtos_status_compra'
-          ];
-          nanFields.push(`${fieldNames[index]}: ${estoque[fieldNames[index]]}`);
+          nanFields.push(`${fieldNames[index]}: ${estoque[fieldNames[index]]} (tipo: ${typeof estoque[fieldNames[index]]})`);
         }
       });
 
       if (nanFields.length > 0) {
         console.warn(`Valores NaN detectados para produto ${estoque.cod_produto}:`, nanFields.join(', '));
+        console.warn('Dados completos do estoque:', JSON.stringify(estoque, null, 2));
       }
 
-      await this.query(query, values);
+      // Log detalhado dos valores que serão enviados para a query
+      console.log('Valores para query:', values.map((v, i) => `${fieldNames[i]}: ${v} (${typeof v})`).join(', '));
+
+      // Verificação final - garantir que nenhum valor NaN chegue à query
+      const finalValues = values.map((value, index) => {
+        if (numericFieldIndexes.includes(index) && isNaN(value)) {
+          console.error(`ERRO CRÍTICO: Valor NaN detectado no índice ${index} (${fieldNames[index]}): ${value}`);
+          return 0; // Forçar valor padrão
+        }
+        return value;
+      });
+
+      await this.query(query, finalValues);
       return true;
     } catch (error) {
       console.error('Erro ao inserir estoque:', error.message);
