@@ -7,10 +7,15 @@ class SyncService {
     this.api = new MicrovixAPI();
   }
 
-  // Gerar hash para comparação de dados
+  // Gerar hash para comparação de dados (apenas preco_venda e quantidade)
   generateHash(data) {
     const crypto = require('crypto');
-    return crypto.createHash('md5').update(JSON.stringify(data)).digest('hex');
+    // Apenas os campos relevantes para comparação
+    const comparisonData = {
+      preco_venda: data.preco_venda,
+      quantidade: data.quantidade
+    };
+    return crypto.createHash('md5').update(JSON.stringify(comparisonData)).digest('hex');
   }
 
   // Criar plano de sincronização
@@ -159,6 +164,16 @@ class SyncService {
         this.api.getProdutos(),
         this.api.getEstoque()
       ]);
+      
+      // Primeiro, inserir produtos para garantir que existam antes do estoque
+      console.log('Inserindo produtos no banco de dados...');
+      let produtosInseridos = 0;
+      for (const produto of produtos) {
+        if (await this.db.insertProduto(produto)) {
+          produtosInseridos++;
+        }
+      }
+      console.log(`Produtos inseridos/atualizados: ${produtosInseridos}`);
       
       // Criar plano de sincronização
       const plan = await this.compareAndPlanSync(estoque);

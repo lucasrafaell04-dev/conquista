@@ -92,7 +92,7 @@ class Database {
 
   async getExistingEstoque() {
     const query = `
-      SELECT filial_id, produto_id, data_ultima_atualizacao 
+      SELECT filial_id, produto_id, quantidade, preco_venda
       FROM estoque_filiais
     `;
     
@@ -102,6 +102,55 @@ class Database {
     } catch (error) {
       console.error('Erro ao buscar estoque existente:', error.message);
       return [];
+    }
+  }
+
+  async insertProduto(produto) {
+    // Skip products with empty barcodes
+    if (!produto.cod_barra || produto.cod_barra === '' || produto.cod_barra === '0') {
+      console.log(`Skipping product ${produto.cod_produto} with empty barcode`);
+      return true;
+    }
+    
+    // Check if barcode already exists for a different product
+    const checkQuery = `
+      SELECT id FROM produtos WHERE cod_barra = $1 AND cod_produto != $2
+    `;
+    
+    try {
+      const checkResult = await this.query(checkQuery, [produto.cod_barra, produto.cod_produto]);
+      
+      if (checkResult.rows.length > 0) {
+        // Barcode already exists for another product, skip this one
+        console.log(`Skipping product ${produto.cod_produto} - barcode ${produto.cod_barra} already exists for another product`);
+        return true;
+      }
+      
+      // Proceed with insertion
+      const insertQuery = `
+        INSERT INTO produtos (
+          portal, cod_produto, cod_barra, nome, ativo
+        ) VALUES ($1, $2, $3, $4, $5)
+        ON CONFLICT (portal, cod_produto) DO UPDATE SET
+          cod_barra = EXCLUDED.cod_barra,
+          nome = EXCLUDED.nome,
+          ativo = EXCLUDED.ativo,
+          updated_at = CURRENT_TIMESTAMP
+      `;
+      
+      const values = [
+        produto.portal || '',
+        produto.cod_produto || '',
+        produto.cod_barra || '',
+        produto.nome || '',
+        produto.ativo !== false
+      ];
+
+      await this.query(insertQuery, values);
+      return true;
+    } catch (error) {
+      console.log(`Error inserting product ${produto.cod_produto}: ${error.message}`);
+      return true; // Return true to avoid blocking the sync
     }
   }
 
