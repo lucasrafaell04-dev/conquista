@@ -106,27 +106,8 @@ class Database {
   }
 
   async insertProduto(produto) {
-    // Skip products with empty barcodes
-    if (!produto.cod_barra || produto.cod_barra === '' || produto.cod_barra === '0') {
-      console.log(`Skipping product ${produto.cod_produto} with empty barcode`);
-      return true;
-    }
-    
-    // Check if barcode already exists for a different product
-    const checkQuery = `
-      SELECT id FROM produtos WHERE cod_barra = $1 AND cod_produto != $2
-    `;
-    
     try {
-      const checkResult = await this.query(checkQuery, [produto.cod_barra, produto.cod_produto]);
-      
-      if (checkResult.rows.length > 0) {
-        // Barcode already exists for another product, skip this one
-        console.log(`Skipping product ${produto.cod_produto} - barcode ${produto.cod_barra} already exists for another product`);
-        return true;
-      }
-      
-      // Proceed with insertion
+      // Simple insertion using only cod_produto
       const insertQuery = `
         INSERT INTO produtos (
           portal, cod_produto, cod_barra, nome, ativo
@@ -154,6 +135,42 @@ class Database {
     }
   }
 
+  // New method to create missing products from stock data
+  async createMissingProductFromStock(stockItem) {
+    try {
+      // Check if product already exists
+      const checkQuery = `SELECT id FROM produtos WHERE cod_produto = $1`;
+      const checkResult = await this.query(checkQuery, [stockItem.cod_produto]);
+      
+      if (checkResult.rows.length > 0) {
+        return true; // Product already exists
+      }
+      
+      // Create a minimal product record from stock data
+      const insertQuery = `
+        INSERT INTO produtos (
+          portal, cod_produto, cod_barra, nome, ativo
+        ) VALUES ($1, $2, $3, $4, $5)
+        ON CONFLICT (portal, cod_produto) DO NOTHING
+      `;
+      
+      const values = [
+        stockItem.portal || '32621506000104',
+        stockItem.cod_produto || '',
+        stockItem.cod_barra || stockItem.cod_produto, // Use cod_produto as barcode if no barcode
+        `Produto ${stockItem.cod_produto}`, // Generic name
+        true
+      ];
+
+      await this.query(insertQuery, values);
+      console.log(`✅ Produto criado do estoque: ${stockItem.cod_produto}`);
+      return true;
+    } catch (error) {
+      console.log(`❌ Erro ao criar produto do estoque ${stockItem.cod_produto}: ${error.message}`);
+      return false;
+    }
+  }
+
   async insertEstoque(estoque) {
     const query = `
       INSERT INTO estoque_filiais (
@@ -175,10 +192,21 @@ class Database {
     `;
     
     try {
+      // Get the actual produto_id from the database using cod_produto
+      const getProdutoIdQuery = `SELECT id FROM produtos WHERE cod_produto = $1`;
+      const produtoResult = await this.query(getProdutoIdQuery, [estoque.cod_produto]);
+      
+      if (produtoResult.rows.length === 0) {
+        console.error(`❌ FALHA: Produto com cod_produto '${estoque.cod_produto}' não existe na tabela produtos`);
+        return false;
+      }
+
+      const actualProdutoId = produtoResult.rows[0].id;
+
       // Validar e converter valores de forma segura
       const values = [
         this.safeParseInt(estoque.filial_id),
-        this.safeParseInt(estoque.produto_id),
+        actualProdutoId, // Use the actual produto_id from database
         this.safeParseInt(estoque.portal),
         estoque.cod_produto || '',
         estoque.cod_barra || '',
@@ -216,11 +244,7 @@ class Database {
 
       if (nanFields.length > 0) {
         console.warn(`Valores NaN detectados para produto ${estoque.cod_produto}:`, nanFields.join(', '));
-        console.warn('Dados completos do estoque:', JSON.stringify(estoque, null, 2));
       }
-
-      // Log detalhado dos valores que serão enviados para a query
-      console.log('Valores para query:', values.map((v, i) => `${fieldNames[i]}: ${v} (${typeof v})`).join(', '));
 
       // Verificação final - garantir que nenhum valor NaN chegue à query
       const finalValues = values.map((value, index) => {
@@ -234,8 +258,8 @@ class Database {
       await this.query(query, finalValues);
       return true;
     } catch (error) {
-      console.error('Erro ao inserir estoque:', error.message);
-      console.error('Dados do estoque:', JSON.stringify(estoque, null, 2));
+      console.error('❌ Erro ao inserir estoque:', error.message);
+      console.error(`   cod_produto: ${estoque.cod_produto}`);
       return false;
     }
   }

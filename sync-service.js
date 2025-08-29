@@ -184,6 +184,15 @@ class SyncService {
     if (totalFailed > 0) {
       console.log('\n⚠️  ATENÇÃO: Algumas operações falharam!');
       console.log('   Verifique os logs acima para identificar os problemas.');
+      
+      if (insertFailed > 0) {
+        console.log(`\n🔍 ANÁLISE: ${insertFailed} inserções falharam.`);
+        console.log('   Possíveis causas:');
+        console.log('   - Produto não existe na tabela produtos (foreign key constraint)');
+        console.log('   - Dados inválidos ou NaN');
+        console.log('   - Constraint violations');
+        console.log('\n💡 SUGESTÃO: Execute a sincronização novamente para ver os erros detalhados.');
+      }
     } else {
       console.log('\n🎉 PARABÉNS: Todas as operações foram bem-sucedidas!');
     }
@@ -228,6 +237,30 @@ class SyncService {
       console.log(`📦 PRODUTOS: ${produtosInseridos} inseridos/atualizados, ${produtosFalharam} falharam`);
       console.log(`📈 Taxa de sucesso produtos: ${produtos.length > 0 ? ((produtosInseridos / produtos.length) * 100).toFixed(1) : 0}%`);
       
+      // Criar produtos faltantes a partir dos dados de estoque
+      console.log('\n🔧 Criando produtos faltantes a partir do estoque...');
+      let produtosCriados = 0;
+      let produtosCriadosFalharam = 0;
+      
+      // Get existing product codes to avoid duplicates
+      const existingProductsQuery = `SELECT cod_produto FROM produtos`;
+      const existingProductsResult = await this.db.query(existingProductsQuery);
+      const existingProductCodes = new Set(existingProductsResult.rows.map(row => row.cod_produto));
+      
+      for (const stockItem of estoque) {
+        if (!existingProductCodes.has(stockItem.cod_produto)) {
+          if (await this.db.createMissingProductFromStock(stockItem)) {
+            produtosCriados++;
+            existingProductCodes.add(stockItem.cod_produto); // Add to set to avoid duplicates
+          } else {
+            produtosCriadosFalharam++;
+          }
+        }
+      }
+      
+      console.log(`🔧 PRODUTOS CRIADOS DO ESTOQUE: ${produtosCriados} criados, ${produtosCriadosFalharam} falharam`);
+      console.log(`📈 Total de produtos disponíveis: ${produtosInseridos + produtosCriados}`);
+      
       // Criar plano de sincronização
       const plan = await this.compareAndPlanSync(estoque);
       
@@ -239,7 +272,8 @@ class SyncService {
       
       console.log('\n🎯 SINCRONIZAÇÃO INTELIGENTE CONCLUÍDA');
       console.log(`⏱️  Tempo total: ${duration.toFixed(2)} segundos`);
-      console.log(`📊 Produtos processados: ${produtos.length}`);
+      console.log(`📊 Produtos da API: ${produtos.length}`);
+      console.log(`📊 Produtos criados do estoque: ${produtosCriados || 0}`);
       console.log(`📊 Itens de estoque processados: ${estoque.length}`);
       console.log(`📊 Plano criado: ${plan.toInsert} inserir, ${plan.toUpdate} atualizar, ${plan.toDelete} deletar`);
       
