@@ -107,12 +107,21 @@ class SyncService {
     console.log('Executando plano de sincronização...');
     
     let success = true;
+    let insertSuccess = 0;
+    let insertFailed = 0;
+    let updateSuccess = 0;
+    let updateFailed = 0;
+    let deleteSuccess = 0;
+    let deleteFailed = 0;
     
     // Executar inserções
     if (plan.toInsert > 0) {
       console.log(`Inserindo ${plan.toInsert} novos itens...`);
       for (const item of plan.insertList) {
-        if (!(await this.db.insertEstoque(item.data))) {
+        if (await this.db.insertEstoque(item.data)) {
+          insertSuccess++;
+        } else {
+          insertFailed++;
           success = false;
         }
       }
@@ -122,7 +131,10 @@ class SyncService {
     if (plan.toUpdate > 0) {
       console.log(`Atualizando ${plan.toUpdate} itens...`);
       for (const item of plan.updateList) {
-        if (!(await this.db.insertEstoque(item.data))) { // Usa ON CONFLICT DO UPDATE
+        if (await this.db.insertEstoque(item.data)) { // Usa ON CONFLICT DO UPDATE
+          updateSuccess++;
+        } else {
+          updateFailed++;
           success = false;
         }
       }
@@ -133,10 +145,47 @@ class SyncService {
       console.log(`Deletando ${plan.toDelete} itens obsoletos...`);
       for (const item of plan.deleteList) {
         const [filialId, produtoId] = item.id.split('_');
-        if (!(await this.db.deleteEstoque(filialId, produtoId))) {
+        if (await this.db.deleteEstoque(filialId, produtoId)) {
+          deleteSuccess++;
+        } else {
+          deleteFailed++;
           success = false;
         }
       }
+    }
+    
+    // Log final results
+    console.log('\n=== RESULTADOS FINAIS DA SINCRONIZAÇÃO ===');
+    console.log('📊 INSERÇÕES:');
+    console.log(`   ✅ Sucessos: ${insertSuccess}`);
+    console.log(`   ❌ Falhas: ${insertFailed}`);
+    console.log(`   📈 Taxa de sucesso: ${plan.toInsert > 0 ? ((insertSuccess / plan.toInsert) * 100).toFixed(1) : 0}%`);
+    
+    console.log('\n📊 ATUALIZAÇÕES:');
+    console.log(`   ✅ Sucessos: ${updateSuccess}`);
+    console.log(`   ❌ Falhas: ${updateFailed}`);
+    console.log(`   📈 Taxa de sucesso: ${plan.toUpdate > 0 ? ((updateSuccess / plan.toUpdate) * 100).toFixed(1) : 0}%`);
+    
+    console.log('\n📊 EXCLUSÕES:');
+    console.log(`   ✅ Sucessos: ${deleteSuccess}`);
+    console.log(`   ❌ Falhas: ${deleteFailed}`);
+    console.log(`   📈 Taxa de sucesso: ${plan.toDelete > 0 ? ((deleteSuccess / plan.toDelete) * 100).toFixed(1) : 0}%`);
+    
+    const totalOperations = plan.toInsert + plan.toUpdate + plan.toDelete;
+    const totalSuccess = insertSuccess + updateSuccess + deleteSuccess;
+    const totalFailed = insertFailed + updateFailed + deleteFailed;
+    
+    console.log('\n📊 RESUMO GERAL:');
+    console.log(`   🔢 Total de operações: ${totalOperations}`);
+    console.log(`   ✅ Total de sucessos: ${totalSuccess}`);
+    console.log(`   ❌ Total de falhas: ${totalFailed}`);
+    console.log(`   📈 Taxa de sucesso geral: ${totalOperations > 0 ? ((totalSuccess / totalOperations) * 100).toFixed(1) : 0}%`);
+    
+    if (totalFailed > 0) {
+      console.log('\n⚠️  ATENÇÃO: Algumas operações falharam!');
+      console.log('   Verifique os logs acima para identificar os problemas.');
+    } else {
+      console.log('\n🎉 PARABÉNS: Todas as operações foram bem-sucedidas!');
     }
     
     return success;
@@ -168,12 +217,16 @@ class SyncService {
       // Primeiro, inserir produtos para garantir que existam antes do estoque
       console.log('Inserindo produtos no banco de dados...');
       let produtosInseridos = 0;
+      let produtosFalharam = 0;
       for (const produto of produtos) {
         if (await this.db.insertProduto(produto)) {
           produtosInseridos++;
+        } else {
+          produtosFalharam++;
         }
       }
-      console.log(`Produtos inseridos/atualizados: ${produtosInseridos}`);
+      console.log(`📦 PRODUTOS: ${produtosInseridos} inseridos/atualizados, ${produtosFalharam} falharam`);
+      console.log(`📈 Taxa de sucesso produtos: ${produtos.length > 0 ? ((produtosInseridos / produtos.length) * 100).toFixed(1) : 0}%`);
       
       // Criar plano de sincronização
       const plan = await this.compareAndPlanSync(estoque);
@@ -184,11 +237,11 @@ class SyncService {
       const endTime = Date.now();
       const duration = (endTime - startTime) / 1000;
       
-      console.log('Sincronização inteligente concluída:');
-      console.log(`- Itens inseridos: ${plan.toInsert}`);
-      console.log(`- Itens atualizados: ${plan.toUpdate}`);
-      console.log(`- Itens deletados: ${plan.toDelete}`);
-      console.log(`- Tempo de sincronização: ${duration.toFixed(2)} segundos`);
+      console.log('\n🎯 SINCRONIZAÇÃO INTELIGENTE CONCLUÍDA');
+      console.log(`⏱️  Tempo total: ${duration.toFixed(2)} segundos`);
+      console.log(`📊 Produtos processados: ${produtos.length}`);
+      console.log(`📊 Itens de estoque processados: ${estoque.length}`);
+      console.log(`📊 Plano criado: ${plan.toInsert} inserir, ${plan.toUpdate} atualizar, ${plan.toDelete} deletar`);
       
       return {
         success,
