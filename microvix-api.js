@@ -86,6 +86,22 @@ class MicrovixAPI {
     }
   }
 
+  // Função utilitária para validar valores numéricos
+  validateNumericValue(value, defaultValue = '0') {
+    if (value === null || value === undefined || value === '') {
+      return defaultValue;
+    }
+    
+    const strValue = String(value).trim();
+    if (strValue === '' || strValue === 'null' || strValue === 'undefined') {
+      return defaultValue;
+    }
+    
+    // Verificar se é um número válido
+    const numValue = Number(strValue);
+    return isNaN(numValue) ? defaultValue : strValue;
+  }
+
   // Buscar estoque da API
   async getEstoque() {
     try {
@@ -101,24 +117,24 @@ class MicrovixAPI {
           if (r.D && r.D.length >= 26) {
             const item = {
               filial_id: '19351', // Filial padrão
-              produto_id: r.D[5] || '', // cod_interno
-              portal: r.D[0] || '',
+              produto_id: this.validateNumericValue(r.D[5], '0'), // cod_interno
+              portal: this.validateNumericValue(r.D[0], '0'),
               cod_produto: r.D[2] || '',
               cod_barra: r.D[4] || '',
-              quantidade: r.D[15] || '0',
-              preco_custo: r.D[16] || '0',
-              preco_venda: r.D[17] || '0',
-              custo_medio: r.D[18] || '0',
-              id_config_tributaria: r.D[6] || '0',
+              quantidade: this.validateNumericValue(r.D[15], '0'),
+              preco_custo: this.validateNumericValue(r.D[16], '0'),
+              preco_venda: this.validateNumericValue(r.D[17], '0'),
+              custo_medio: this.validateNumericValue(r.D[18], '0'),
+              id_config_tributaria: this.validateNumericValue(r.D[6], '0'),
               desc_config_tributaria: r.D[25] || '',
-              despesas1: r.D[19] || '0',
-              qtde_minima: r.D[20] || '0',
-              qtde_maxima: r.D[21] || '0',
-              ipi: r.D[22] || '0',
-              timestamp_estoque: r.D[11] || '0',
-              custototal: r.D[23] || '0',
-              empresa: r.D[12] || '0',
-              id_produtos_status_compra: r.D[24] || '0'
+              despesas1: this.validateNumericValue(r.D[19], '0'),
+              qtde_minima: this.validateNumericValue(r.D[20], '0'),
+              qtde_maxima: this.validateNumericValue(r.D[21], '0'),
+              ipi: this.validateNumericValue(r.D[22], '0'),
+              timestamp_estoque: this.validateNumericValue(r.D[11], '0'),
+              custototal: this.validateNumericValue(r.D[23], '0'),
+              empresa: this.validateNumericValue(r.D[12], '0'),
+              id_produtos_status_compra: this.validateNumericValue(r.D[24], '0')
             };
             
             if (item.cod_produto) {

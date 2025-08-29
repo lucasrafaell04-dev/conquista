@@ -11,6 +11,26 @@ class Database {
     });
   }
 
+  // Função utilitária para converter valores de forma segura
+  safeParseNumber(value, defaultValue = 0) {
+    if (value === null || value === undefined || value === '') {
+      return defaultValue;
+    }
+    
+    const parsed = Number(value);
+    return isNaN(parsed) ? defaultValue : parsed;
+  }
+
+  // Função utilitária para converter valores inteiros de forma segura
+  safeParseInt(value, defaultValue = 0) {
+    if (value === null || value === undefined || value === '') {
+      return defaultValue;
+    }
+    
+    const parsed = parseInt(value);
+    return isNaN(parsed) ? defaultValue : parsed;
+  }
+
   async connect() {
     try {
       const client = await this.pool.connect();
@@ -96,20 +116,53 @@ class Database {
     `;
     
     try {
-      await this.query(query, [
-        parseInt(estoque.filial_id), parseInt(estoque.produto_id), parseInt(estoque.portal),
-        estoque.cod_produto, estoque.cod_barra, parseFloat(estoque.quantidade) || 0,
-        parseFloat(estoque.preco_custo) || 0, parseFloat(estoque.preco_venda) || 0,
-        parseFloat(estoque.custo_medio) || 0, parseInt(estoque.id_config_tributaria) || 0,
-        estoque.desc_config_tributaria, parseFloat(estoque.despesas1) || 0,
-        parseFloat(estoque.qtde_minima) || 0, parseFloat(estoque.qtde_maxima) || 0,
-        parseFloat(estoque.ipi) || 0, parseInt(estoque.timestamp_estoque) || 0,
-        parseFloat(estoque.custototal) || 0, parseInt(estoque.empresa) || 0,
-        parseInt(estoque.id_produtos_status_compra) || 0
-      ]);
+      // Validar e converter valores de forma segura
+      const values = [
+        this.safeParseInt(estoque.filial_id),
+        this.safeParseInt(estoque.produto_id),
+        this.safeParseInt(estoque.portal),
+        estoque.cod_produto || '',
+        estoque.cod_barra || '',
+        this.safeParseNumber(estoque.quantidade),
+        this.safeParseNumber(estoque.preco_custo),
+        this.safeParseNumber(estoque.preco_venda),
+        this.safeParseNumber(estoque.custo_medio),
+        this.safeParseInt(estoque.id_config_tributaria),
+        estoque.desc_config_tributaria || '',
+        this.safeParseNumber(estoque.despesas1),
+        this.safeParseNumber(estoque.qtde_minima),
+        this.safeParseNumber(estoque.qtde_maxima),
+        this.safeParseNumber(estoque.ipi),
+        this.safeParseInt(estoque.timestamp_estoque),
+        this.safeParseNumber(estoque.custototal),
+        this.safeParseInt(estoque.empresa),
+        this.safeParseInt(estoque.id_produtos_status_compra)
+      ];
+
+      // Log para debug se algum valor for NaN (apenas campos numéricos)
+      const nanFields = [];
+      const numericFieldIndexes = [0, 1, 2, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18]; // Índices dos campos numéricos
+      values.forEach((value, index) => {
+        if (numericFieldIndexes.includes(index) && isNaN(value)) {
+          const fieldNames = [
+            'filial_id', 'produto_id', 'portal', 'cod_produto', 'cod_barra',
+            'quantidade', 'preco_custo', 'preco_venda', 'custo_medio', 'id_config_tributaria',
+            'desc_config_tributaria', 'despesas1', 'qtde_minima', 'qtde_maxima', 'ipi',
+            'timestamp_estoque', 'custototal', 'empresa', 'id_produtos_status_compra'
+          ];
+          nanFields.push(`${fieldNames[index]}: ${estoque[fieldNames[index]]}`);
+        }
+      });
+
+      if (nanFields.length > 0) {
+        console.warn(`Valores NaN detectados para produto ${estoque.cod_produto}:`, nanFields.join(', '));
+      }
+
+      await this.query(query, values);
       return true;
     } catch (error) {
       console.error('Erro ao inserir estoque:', error.message);
+      console.error('Dados do estoque:', JSON.stringify(estoque, null, 2));
       return false;
     }
   }
