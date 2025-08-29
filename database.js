@@ -136,7 +136,7 @@ class Database {
   }
 
   // New method to create missing products from stock data
-  async createMissingProductFromStock(stockItem) {
+  async createMissingProductFromStock(stockItem, produtosAPI = []) {
     try {
       // Check if product already exists
       const checkQuery = `SELECT id FROM produtos WHERE cod_produto = $1`;
@@ -146,7 +146,15 @@ class Database {
         return true; // Product already exists
       }
       
-      // Create a minimal product record from stock data
+      // Buscar o produto na API para obter o nome real
+      const produtoAPI = produtosAPI.find(p => p.cod_produto === stockItem.cod_produto);
+      
+      if (!produtoAPI) {
+        console.log(`⚠️  Produto ${stockItem.cod_produto} não encontrado na API de produtos - pulando criação`);
+        return false;
+      }
+      
+      // Create a minimal product record from stock data with real name from API
       const insertQuery = `
         INSERT INTO produtos (
           portal, cod_produto, cod_barra, nome, ativo
@@ -157,13 +165,13 @@ class Database {
       const values = [
         stockItem.portal || '32621506000104',
         stockItem.cod_produto || '',
-        stockItem.cod_barra || stockItem.cod_produto, // Use cod_produto as barcode if no barcode
-        `Produto ${stockItem.cod_produto}`, // Generic name
+        stockItem.cod_barra || stockItem.cod_produto,
+        produtoAPI.nome || `Produto ${stockItem.cod_produto}`, // Usar nome real da API, fallback apenas se não existir
         true
       ];
 
       await this.query(insertQuery, values);
-      console.log(`✅ Produto criado do estoque: ${stockItem.cod_produto}`);
+      console.log(`✅ Produto criado do estoque: ${stockItem.cod_produto} - "${produtoAPI.nome}"`);
       return true;
     } catch (error) {
       console.log(`❌ Erro ao criar produto do estoque ${stockItem.cod_produto}: ${error.message}`);

@@ -250,7 +250,7 @@ class SyncService {
       
       for (const stockItem of estoque) {
         if (!existingProductCodes.has(stockItem.cod_produto)) {
-          if (await this.db.createMissingProductFromStock(stockItem)) {
+          if (await this.db.createMissingProductFromStock(stockItem, produtos)) {
             produtosCriados++;
             existingProductCodes.add(stockItem.cod_produto); // Add to set to avoid duplicates
           } else {
