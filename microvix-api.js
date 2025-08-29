@@ -29,7 +29,7 @@ class MicrovixAPI {
 <Parameter id="chave">${this.chave}</Parameter>
 <Parameter id="cnpjEmp">${this.cnpj}</Parameter>
 <Parameter id="dt_update_inicio">2024-01-01</Parameter>
-<Parameter id="dt_update_fim">2024-12-31</Parameter>
+<Parameter id="dt_update_fim">2025-12-31</Parameter>
 </Parameters>
 </Command>
 </LinxMicrovix>`;
@@ -51,7 +51,7 @@ class MicrovixAPI {
   }
 
   // Buscar produtos da API
-  async getProdutos() {
+  async getProdutos(dataInicio = '2024-01-01', dataFim = '2025-12-31') {
     try {
       const xmlBody = `<?xml version="1.0" encoding="utf-8"?>
 <LinxMicrovix>
@@ -62,8 +62,8 @@ class MicrovixAPI {
 <Parameters>
 <Parameter id="chave">${this.chave}</Parameter>
 <Parameter id="cnpjEmp">${this.cnpj}</Parameter>
-<Parameter id="dt_update_inicio">2024-01-01</Parameter>
-<Parameter id="dt_update_fim">2024-12-31</Parameter>
+<Parameter id="dt_update_inicio">${dataInicio}</Parameter>
+<Parameter id="dt_update_fim">${dataFim}</Parameter>
 </Parameters>
 </Command>
 </LinxMicrovix>`;
@@ -126,7 +126,7 @@ class MicrovixAPI {
   }
 
   // Buscar estoque da API usando LinxProdutosDetalhes
-  async getEstoque() {
+  async getEstoque(dataInicio = '2024-01-01', dataFim = '2025-12-31') {
     try {
       const xmlBody = `<?xml version="1.0" encoding="utf-8"?>
 <LinxMicrovix>
@@ -137,8 +137,8 @@ class MicrovixAPI {
 <Parameters>
 <Parameter id="chave">${this.chave}</Parameter>
 <Parameter id="cnpjEmp">${this.cnpj}</Parameter>
-<Parameter id="data_mov_ini">2024-01-01</Parameter>
-<Parameter id="data_mov_fim">2024-12-31</Parameter>
+<Parameter id="data_mov_ini">${dataInicio}</Parameter>
+<Parameter id="data_mov_fim">${dataFim}</Parameter>
 </Parameters>
 </Command>
 </LinxMicrovix>`;

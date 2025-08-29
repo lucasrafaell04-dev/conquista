@@ -23,7 +23,28 @@ app.get('/', (req, res) => {
   res.json({
     message: 'Comparador Node.js - Serviço de Sincronização Inteligente',
     version: '2.0.0',
-    endpoints: ['/json', '/sync'],
+    endpoints: [
+      {
+        path: '/json',
+        method: 'GET',
+        description: 'Retorna dados em formato JSON',
+        parameters: {
+          dataInicio: 'Data de início (YYYY-MM-DD) - opcional, padrão: 2024-01-01',
+          dataFim: 'Data de fim (YYYY-MM-DD) - opcional, padrão: 2025-12-31'
+        },
+        example: '/json?dataInicio=2024-06-01&dataFim=2024-06-30'
+      },
+      {
+        path: '/sync',
+        method: 'GET',
+        description: 'Sincronização inteligente',
+        parameters: {
+          dataInicio: 'Data de início (YYYY-MM-DD) - opcional, padrão: 2024-01-01',
+          dataFim: 'Data de fim (YYYY-MM-DD) - opcional, padrão: 2025-12-31'
+        },
+        example: '/sync?dataInicio=2024-12-01&dataFim=2024-12-31'
+      }
+    ],
     status: 'running'
   });
 });
@@ -35,12 +56,18 @@ app.get('/json', async (req, res) => {
   try {
     console.log('Processando requisição JSON...');
     
+    // Extrair parâmetros de data das query strings
+    const dataInicio = req.query.dataInicio || '2024-01-01';
+    const dataFim = req.query.dataFim || '2025-12-31';
+    
+    console.log(`📅 Parâmetros de data: ${dataInicio} até ${dataFim}`);
+    
     const api = new MicrovixAPI();
     
-    // Buscar dados das APIs
+    // Buscar dados das APIs com parâmetros de data
     const [produtos, estoque] = await Promise.all([
-      api.getProdutos(),
-      api.getEstoque()
+      api.getProdutos(dataInicio, dataFim),
+      api.getEstoque(dataInicio, dataFim)
     ]);
     
     // Formatar resposta
@@ -48,6 +75,10 @@ app.get('/json', async (req, res) => {
       produtos: produtos.length,
       estoque: estoque.length,
       dados_estoque: estoque.slice(0, 10), // Primeiros 10 itens como exemplo
+      parametros: {
+        dataInicio,
+        dataFim
+      },
       timestamp: new Date().toISOString(),
       tempo_processamento: ((Date.now() - startTime) / 1000).toFixed(2)
     };
@@ -71,12 +102,22 @@ app.get('/sync', async (req, res) => {
   try {
     console.log('Iniciando sincronização via endpoint /sync...');
     
+    // Extrair parâmetros de data das query strings
+    const dataInicio = req.query.dataInicio || '2024-01-01';
+    const dataFim = req.query.dataFim || '2025-12-31';
+    
+    console.log(`📅 Parâmetros de data: ${dataInicio} até ${dataFim}`);
+    
     const syncService = new SyncService();
-    const result = await syncService.syncEstoque();
+    const result = await syncService.syncEstoque(dataInicio, dataFim);
     
     const response = {
       status: 'success',
       message: 'Sincronização concluída',
+      parametros: {
+        dataInicio,
+        dataFim
+      },
       tempo_processamento: result.duration.toFixed(2),
       detalhes: {
         produtos_processados: result.produtos,

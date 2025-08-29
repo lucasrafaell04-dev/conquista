@@ -201,8 +201,9 @@ class SyncService {
   }
 
   // Sincronização completa
-  async syncEstoque() {
+  async syncEstoque(dataInicio = '2024-01-01', dataFim = '2025-12-31') {
     console.log('Iniciando sincronização inteligente completa...');
+    console.log(`📅 Período: ${dataInicio} até ${dataFim}`);
     const startTime = Date.now();
     
     try {
@@ -216,11 +217,11 @@ class SyncService {
         throw new Error('Erro na sincronização de filiais');
       }
       
-      // Buscar dados das APIs
+      // Buscar dados das APIs com parâmetros de data
       console.log('Buscando dados das APIs...');
       const [produtos, estoque] = await Promise.all([
-        this.api.getProdutos(),
-        this.api.getEstoque()
+        this.api.getProdutos(dataInicio, dataFim),
+        this.api.getEstoque(dataInicio, dataFim)
       ]);
       
       // Primeiro, inserir produtos para garantir que existam antes do estoque
