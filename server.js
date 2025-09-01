@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const config = require('./config');
 const SyncService = require('./sync-service');
+const SupabaseSyncService = require('./sync-service-supabase');
 const MicrovixAPI = require('./microvix-api');
 
 const app = express();
@@ -37,12 +38,22 @@ app.get('/', (req, res) => {
       {
         path: '/sync',
         method: 'GET',
-        description: 'Sincronização inteligente',
+        description: 'Sincronização inteligente (PostgreSQL)',
         parameters: {
           dataInicio: 'Data de início (YYYY-MM-DD) - opcional, padrão: 2024-01-01',
           dataFim: 'Data de fim (YYYY-MM-DD) - opcional, padrão: 2025-12-31'
         },
         example: '/sync?dataInicio=2024-12-01&dataFim=2024-12-31'
+      },
+      {
+        path: '/sync-supabase',
+        method: 'GET',
+        description: 'Sincronização inteligente (Supabase)',
+        parameters: {
+          dataInicio: 'Data de início (YYYY-MM-DD) - opcional, padrão: 2024-01-01',
+          dataFim: 'Data de fim (YYYY-MM-DD) - opcional, padrão: 2025-12-31'
+        },
+        example: '/sync-supabase?dataInicio=2024-12-01&dataFim=2024-12-31'
       }
     ],
     status: 'running'
@@ -135,6 +146,63 @@ app.get('/sync', async (req, res) => {
     console.error('Erro no endpoint /sync:', error.message);
     res.status(500).json({
       error: 'Erro na sincronização',
+      message: error.message,
+      timestamp: new Date().toISOString()
+    });
+  }
+});
+
+// Endpoint de sincronização com Supabase
+app.get('/sync-supabase', async (req, res) => {
+  const startTime = Date.now();
+  
+  try {
+    console.log('Iniciando sincronização via endpoint /sync-supabase...');
+    
+    // Extrair parâmetros de data das query strings
+    const dataInicio = req.query.dataInicio || '2024-01-01';
+    const dataFim = req.query.dataFim || '2025-12-31';
+    
+    console.log(`📅 Parâmetros de data: ${dataInicio} até ${dataFim}`);
+    
+    const supabaseSyncService = new SupabaseSyncService();
+    const result = await supabaseSyncService.syncCompleta(dataInicio, dataFim);
+    
+    const response = {
+      status: 'success',
+      message: 'Sincronização Supabase concluída',
+      parametros: {
+        dataInicio,
+        dataFim
+      },
+      tempo_processamento: result.tempoTotal.toFixed(2),
+      detalhes: {
+        produtos: {
+          sucessos: result.produtos.sucessos,
+          falhas: result.produtos.falhas,
+          total: result.produtos.total
+        },
+        produtos_criados_estoque: {
+          sucessos: result.produtosCriados.sucessos,
+          falhas: result.produtosCriados.falhas
+        },
+        estoque: {
+          inseridos: result.estoque.inseridos,
+          atualizados: result.estoque.atualizados,
+          falhas: result.estoque.falhas,
+          total: result.estoque.total
+        },
+        taxa_sucesso: `${result.taxaSucesso}%`
+      },
+      timestamp: new Date().toISOString()
+    };
+    
+    res.json(response);
+    
+  } catch (error) {
+    console.error('Erro no endpoint /sync-supabase:', error.message);
+    res.status(500).json({
+      error: 'Erro na sincronização Supabase',
       message: error.message,
       timestamp: new Date().toISOString()
     });
