@@ -23,17 +23,31 @@ class SupabaseSyncService {
     console.log(`📅 Período: ${dataInicio} até ${dataFim}`);
 
     try {
+      console.log('📡 Fazendo chamada para API LinxProdutos...');
       const produtos = await this.api.getProdutos(dataInicio, dataFim);
-      console.log(`📊 Produtos carregados da API: ${produtos.length}`);
+      console.log(`📊 RESULTADO API LinxProdutos: ${produtos.length} produtos retornados`);
+      
+      if (produtos.length > 0) {
+        console.log(`   📋 Primeiro produto: ${produtos[0].cod_produto} - "${produtos[0].nome}"`);
+        console.log(`   📋 Último produto: ${produtos[produtos.length-1].cod_produto} - "${produtos[produtos.length-1].nome}"`);
+      }
 
       let sucessos = 0;
       let falhas = 0;
 
-      for (const produto of produtos) {
+      console.log(`🔄 Iniciando inserção de ${produtos.length} produtos no Supabase...`);
+      
+      for (let i = 0; i < produtos.length; i++) {
+        const produto = produtos[i];
         if (await this.db.insertProduto(produto)) {
           sucessos++;
         } else {
           falhas++;
+        }
+        
+        // Log de progresso a cada 100 produtos
+        if ((i + 1) % 100 === 0 || i === produtos.length - 1) {
+          console.log(`   📊 Progresso: ${i + 1}/${produtos.length} produtos processados (${sucessos} sucessos, ${falhas} falhas)`);
         }
       }
 
@@ -56,11 +70,19 @@ class SupabaseSyncService {
       const produtosResult = await this.syncProdutos(dataInicio, dataFim);
       
       // Buscar produtos da API para usar na criação de produtos faltantes
+      console.log('📡 Fazendo chamada para API LinxProdutos (para produtos faltantes)...');
       const produtos = await this.api.getProdutos(dataInicio, dataFim);
+      console.log(`📊 RESULTADO API LinxProdutos: ${produtos.length} produtos retornados`);
       
       // Buscar estoque da API
+      console.log('📡 Fazendo chamada para API LinxProdutosDetalhes...');
       const estoque = await this.api.getEstoque(dataInicio, dataFim);
-      console.log(`📊 Estoque carregado da API: ${estoque.length}`);
+      console.log(`📊 RESULTADO API LinxProdutosDetalhes: ${estoque.length} itens de estoque retornados`);
+      
+      if (estoque.length > 0) {
+        console.log(`   📦 Primeiro item: ${estoque[0].cod_produto} - Qtd: ${estoque[0].quantidade}, Preço: R$ ${estoque[0].preco_venda}`);
+        console.log(`   📦 Último item: ${estoque[estoque.length-1].cod_produto} - Qtd: ${estoque[estoque.length-1].quantidade}, Preço: R$ ${estoque[estoque.length-1].preco_venda}`);
+      }
 
       // Buscar estoque existente no banco para comparação
       const existingEstoque = await this.db.getExistingEstoque();
@@ -109,7 +131,11 @@ class SupabaseSyncService {
       console.log(`📦 Produtos criados do estoque: ${produtosCriados} sucessos, ${produtosCriadosFalharam} falhas`);
 
       // Agora processar o estoque
-      for (const item of estoque) {
+      console.log(`🔄 Iniciando processamento de ${estoque.length} itens de estoque...`);
+      
+      for (let i = 0; i < estoque.length; i++) {
+        const item = estoque[i];
+        
         try {
           // Buscar produto_id usando cod_produto
           const produtoResult = await this.db.supabase
@@ -119,12 +145,13 @@ class SupabaseSyncService {
             .single();
 
           if (!produtoResult.data) {
-            console.log(`⚠️  Produto ${item.cod_produto} não encontrado - pulando estoque`);
+            console.log(`⚠️  Produto ${item.cod_produto} não encontrado na tabela produtos - pulando estoque`);
             falhas++;
             continue;
           }
 
           const produtoId = produtoResult.data.id;
+          console.log(`✅ Produto ${item.cod_produto} encontrado com ID ${produtoId} - processando estoque`);
           const key = `${item.filial_id}-${produtoId}`;
           const newHash = this.generateHash(item);
           const existingHash = existingMap.get(key);
@@ -149,6 +176,11 @@ class SupabaseSyncService {
         } catch (error) {
           console.error(`❌ Erro ao processar estoque ${item.cod_produto}:`, error.message);
           falhas++;
+        }
+        
+        // Log de progresso a cada 100 itens
+        if ((i + 1) % 100 === 0 || i === estoque.length - 1) {
+          console.log(`   📊 Progresso estoque: ${i + 1}/${estoque.length} itens processados (${inseridos} inseridos, ${atualizados} atualizados, ${falhas} falhas)`);
         }
       }
 
