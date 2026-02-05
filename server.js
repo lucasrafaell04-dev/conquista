@@ -74,7 +74,7 @@ app.get('/json', async (req, res) => {
     const response = {
       produtos: produtos.length,
       estoque: estoque.length,
-      dados_estoque: estoque.slice(0, 10), // Primeiros 10 itens como exemplo
+      dados_estoque: estoque, // Primeiros 10 itens como exemplo
       parametros: {
         dataInicio,
         dataFim
